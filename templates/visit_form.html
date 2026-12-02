@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Приём: {{ p.last_name }} {{ p.first_name }}</h1>
+<form method="post">
+  <p>
+    Дата: <input type="date" name="visit_date" value="{{ today }}" required>
+    Врач:
+    <select name="doctor_id">
+      <option value="">—</option>
+      {% for d in doctors %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+    </select>
+  </p>
+
+  {% for grp, items in services|groupby("grp") %}
+  <details>
+    <summary><b>{{ grp }}</b> ({{ items|length }})</summary>
+    <table>
+      {% for s in items %}
+      <tr>
+        <td><input type="checkbox" name="service" value="{{ s.id }}" data-price="{{ s.price }}" class="svc"></td>
+        <td>{{ s.name }}</td>
+        <td>{{ s.price|int }} ₽</td>
+        <td>× <input type="number" name="qty_{{ s.id }}" value="1" min="1" style="width:60px" class="qty" data-id="{{ s.id }}"></td>
+      </tr>
+      {% endfor %}
+    </table>
+  </details>
+  {% endfor %}
+
+  <h2>Итого: <span id="total">0</span> ₽</h2>
+  <button>Сохранить приём и показать чек</button>
+</form>
+
+<script>
+  // считает сумму прямо на странице, пока отмечаете услуги
+  function recalc() {
+    let total = 0;
+    document.querySelectorAll(".svc:checked").forEach(cb => {
+      const qty = document.querySelector(`.qty[data-id="${cb.value}"]`).value || 1;
+      total += Number(cb.dataset.price) * Number(qty);
+    });
+    document.getElementById("total").textContent = total.toLocaleString("ru-RU");
+  }
+  document.querySelectorAll(".svc, .qty").forEach(el => el.addEventListener("input", recalc));
+</script>
+{% endblock %}

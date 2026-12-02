@@ -1,3 +1,5 @@
+from datetime import date
+
 import db
 from flask import Flask, redirect, render_template, request, url_for
 
@@ -53,7 +55,88 @@ def patient_new():
 def patient_card(pid):
     with db.get_conn() as conn:
         p = conn.execute("SELECT * FROM patients WHERE id = ?", (pid,)).fetchone()
-    return render_template("patient_card.html", p=p)
+        visits = conn.execute(
+            "SELECT v.*, d.name AS doctor FROM visits v "
+            "LEFT JOIN doctors d ON d.id = v.doctor_id "
+            "WHERE v.patient_id = ? ORDER BY v.visit_date DESC, v.id DESC",
+            (pid,),
+        ).fetchall()
+    return render_template("patient_card.html", p=p, visits=visits)
+
+
+@app.route("/doctors", methods=["GET", "POST"])
+def doctors():
+    with db.get_conn() as conn:
+        if request.method == "POST" and request.form["name"].strip():
+            conn.execute(
+                "INSERT INTO doctors (name) VALUES (?)", (request.form["name"].strip(),)
+            )
+        rows = conn.execute(
+            "SELECT * FROM doctors WHERE active = 1 ORDER BY name"
+        ).fetchall()
+    return render_template("doctors.html", doctors=rows)
+
+
+@app.route("/patients/<int:pid>/visit", methods=["GET", "POST"])
+def visit_new(pid):
+    with db.get_conn() as conn:
+        p = conn.execute("SELECT * FROM patients WHERE id = ?", (pid,)).fetchone()
+        if request.method == "POST":
+            items = []
+            for sid in request.form.getlist("service"):  # отмеченные галочки
+                qty = int(request.form.get(f"qty_{sid}") or 1)
+                s = conn.execute(
+                    "SELECT * FROM services WHERE id = ?", (sid,)
+                ).fetchone()
+                if s and qty > 0:
+                    items.append((s, qty))
+            if items:
+                # сумму считаем на сервере, а не в браузере: так её нельзя подделать
+                total = sum(s["price"] * qty for s, qty in items)
+                cur = conn.execute(
+                    "INSERT INTO visits (patient_id, doctor_id, visit_date, total) VALUES (?, ?, ?, ?)",
+                    (
+                        pid,
+                        request.form.get("doctor_id") or None,
+                        request.form["visit_date"],
+                        total,
+                    ),
+                )
+                vid = cur.lastrowid
+                for s, qty in items:
+                    conn.execute(
+                        "INSERT INTO visit_items (visit_id, service_id, name, price, qty) VALUES (?, ?, ?, ?, ?)",
+                        (vid, s["id"], s["name"], s["price"], qty),
+                    )
+                return redirect(url_for("visit_view", vid=vid))
+        services = conn.execute(
+            "SELECT * FROM services WHERE active = 1 ORDER BY grp, name"
+        ).fetchall()
+        docs = conn.execute(
+            "SELECT * FROM doctors WHERE active = 1 ORDER BY name"
+        ).fetchall()
+    return render_template(
+        "visit_form.html",
+        p=p,
+        services=services,
+        doctors=docs,
+        today=date.today().isoformat(),
+    )
+
+
+@app.route("/visits/<int:vid>")
+def visit_view(vid):
+    with db.get_conn() as conn:
+        v = conn.execute(
+            "SELECT v.*, p.last_name, p.first_name, p.middle_name, d.name AS doctor "
+            "FROM visits v JOIN patients p ON p.id = v.patient_id "
+            "LEFT JOIN doctors d ON d.id = v.doctor_id WHERE v.id = ?",
+            (vid,),
+        ).fetchone()
+        items = conn.execute(
+            "SELECT * FROM visit_items WHERE visit_id = ?", (vid,)
+        ).fetchall()
+    return render_template("visit_receipt.html", v=v, items=items)
 
 
 if __name__ == "__main__":

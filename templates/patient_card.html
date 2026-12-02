@@ -4,5 +4,22 @@
 <p><b>Дата рождения:</b> {{ p.birth_date or "—" }}</p>
 <p><b>Телефон:</b> {{ p.phone or "—" }}</p>
 <p><b>Адрес:</b> {{ p.address or "—" }}</p>
+
+<p><a href="/patients/{{ p.id }}/visit"><button>+ Новый приём</button></a></p>
+
+<h2>История приёмов</h2>
+<table>
+  <tr><th>Дата</th><th>Врач</th><th>Сумма</th><th></th></tr>
+  {% for v in visits %}
+  <tr>
+    <td>{{ v.visit_date }}</td>
+    <td>{{ v.doctor or "—" }}</td>
+    <td>{{ v.total|int }} ₽</td>
+    <td><a href="/visits/{{ v.id }}">Чек</a></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">Приёмов пока нет</td></tr>
+  {% endfor %}
+</table>
 <p><a href="/patients">← Ко всем пациентам</a></p>
 {% endblock %}

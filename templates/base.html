@@ -12,12 +12,14 @@
     th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
     th { background: #e9eef5; }
     input, button { padding: 8px; font-size: 15px; }
+    @media print { nav, .no-print { display: none; } body { background: white; } }
   </style>
 </head>
 <body>
   <nav>
     <a href="/">Прайс-лист</a>
     <a href="/patients">Пациенты</a>
+    <a href="/doctors">Врачи</a>
   </nav>
   <main>
     {% block content %}{% endblock %}

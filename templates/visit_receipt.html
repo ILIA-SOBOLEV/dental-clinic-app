@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Стоматологическая клиника</h2>
+<p><b>Пациент:</b> {{ v.last_name }} {{ v.first_name }} {{ v.middle_name or "" }}<br>
+<b>Врач:</b> {{ v.doctor or "—" }}<br>
+<b>Дата:</b> {{ v.visit_date }}</p>
+
+<table>
+  <tr><th>Услуга</th><th>Цена</th><th>Кол-во</th><th>Сумма</th></tr>
+  {% for i in items %}
+  <tr><td>{{ i.name }}</td><td>{{ i.price|int }}</td><td>{{ i.qty }}</td><td>{{ (i.price * i.qty)|int }}</td></tr>
+  {% endfor %}
+</table>
+<h2>Итого к оплате: {{ v.total|int }} ₽</h2>
+
+<p class="no-print">
+  <button onclick="window.print()">🖨 Печать</button>
+  <a href="/patients/{{ v.patient_id }}">← К пациенту</a>
+</p>
+{% endblock %}

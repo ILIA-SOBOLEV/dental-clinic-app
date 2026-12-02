@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Врачи</h1>
+<form method="post">
+  <input name="name" placeholder="ФИО врача" size="40" required>
+  <button>Добавить</button>
+</form>
+<ul>
+  {% for d in doctors %}<li>{{ d.name }}</li>{% endfor %}
+</ul>
+{% endblock %}
