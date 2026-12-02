@@ -69,7 +69,15 @@ def patient_card(pid):
             "WHERE v.patient_id = ? ORDER BY v.visit_date DESC, v.id DESC",
             (pid,),
         ).fetchall()
-    return render_template("patient_card.html", p=p, visits=visits)
+        appointments = conn.execute(
+            "SELECT a.*, d.name AS doctor FROM appointments a "
+            "LEFT JOIN doctors d ON d.id = a.doctor_id "
+            "WHERE a.patient_id = ? AND a.day >= ? ORDER BY a.day, a.time",
+            (pid, date.today().isoformat()),  # только предстоящие записи
+        ).fetchall()
+    return render_template(
+        "patient_card.html", p=p, visits=visits, appointments=appointments
+    )
 
 
 @app.route("/doctors", methods=["GET", "POST"])
@@ -197,6 +205,10 @@ def appointment_new():
             p = next(p for p in pats if str(p["id"]) == pid)
             name = f"{p['last_name']} {p['first_name']}"
             phone = phone or p["phone"]
+
+        elif name:  # новый человек — заводим карточку автоматически
+            pid = db.find_or_create_patient(name, phone)
+
         if db.book(int(a["doctor_id"]), a["day"], a["time"], name, phone, pid):
             return redirect(url_for("schedule", day=a["day"]))
         suggestions = db.suggest(

@@ -6,7 +6,21 @@
 <p><b>Адрес:</b> {{ p.address or "—" }}</p>
 
 <p><a href="/patients/{{ p.id }}/visit"><button>+ Новый приём</button></a></p>
-
+<h2>Предстоящие записи</h2>
+<table>
+  <tr><th>Дата</th><th>Время</th><th>Врач</th><th>Откуда</th></tr>
+  {% for a in appointments %}
+  <tr>
+    <td><a href="/schedule?day={{ a.day }}">{{ a.day }}</a></td>
+    <td>{{ a.time }}</td>
+    <td>{{ a.doctor or "—" }}</td>
+    <td>{{ a.source }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">Записей нет</td></tr>
+  {% endfor %}
+</table>
+<p><a href="/appointments/new?patient_id={{ p.id }}">+ Записать на приём</a></p>
 <h2>История приёмов</h2>
 <table>
   <tr><th>Дата</th><th>Врач</th><th>Сумма</th><th></th></tr>

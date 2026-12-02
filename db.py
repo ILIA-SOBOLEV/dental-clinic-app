@@ -136,6 +136,32 @@ def book(doctor_id, day, time, name, phone, patient_id=None, source="admin"):
         return None
 
 
+def _digits(phone):
+    """Только последние 10 цифр: +7 900 000-00-00 и 89000000000 — один номер."""
+    return "".join(c for c in (phone or "") if c.isdigit())[-10:]
+
+
+def find_or_create_patient(name, phone):
+    """Находит пациента по телефону и фамилии, иначе создаёт нового. Возвращает id."""
+    parts = name.split()
+    last = parts[0] if parts else "Без имени"
+    first = parts[1] if len(parts) > 1 else ""
+    middle = " ".join(parts[2:]) or None
+    with get_conn() as conn:
+        if _digits(phone):
+            for p in conn.execute("SELECT id, last_name, phone FROM patients"):
+                if (
+                    _digits(p["phone"]) == _digits(phone)
+                    and p["last_name"].lower() == last.lower()
+                ):
+                    return p["id"]
+        cur = conn.execute(
+            "INSERT INTO patients (last_name, first_name, middle_name, phone) VALUES (?, ?, ?, ?)",
+            (last, first, middle, phone),
+        )
+        return cur.lastrowid
+
+
 if __name__ == "__main__":
     init_db()
     print("Таблицы созданы")
