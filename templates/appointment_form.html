@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Запись на приём</h1>
+
+{% if suggestions is not none %}
+<div style="background:#f8d7da; padding:12px; margin-bottom:16px">
+  <b>Это время уже занято.</b> Свободно:
+  {% for d, times in suggestions %}
+  <p>{{ d }}:
+    {% for t in times %}
+    <a href="/appointments/new?doctor_id={{ a.doctor_id }}&day={{ d }}&time={{ t }}&patient_id={{ a.get('patient_id','') }}&name={{ a.get('name','') }}&phone={{ a.get('phone','') }}">{{ t }}</a>
+    {% endfor %}
+  </p>
+  {% else %}
+  <p>На ближайшую неделю свободного времени нет.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<form method="post">
+  <p>Врач:
+    <select name="doctor_id" required>
+      {% for d in doctors %}
+      <option value="{{ d.id }}" {% if d.id|string == a.get('doctor_id') %}selected{% endif %}>{{ d.name }}</option>
+      {% endfor %}
+    </select>
+  </p>
+  <p>Дата: <input type="date" name="day" value="{{ a.get('day','') }}" required>
+     Время:
+    <select name="time">
+      {% for t in slots %}
+      <option {% if t == a.get('time') %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+  </p>
+  <p>Пациент из базы:
+    <select name="patient_id">
+      <option value="">— новый / не из базы —</option>
+      {% for p in patients %}
+      <option value="{{ p.id }}" {% if p.id|string == a.get('patient_id') %}selected{% endif %}>{{ p.last_name }} {{ p.first_name }} {{ p.phone or "" }}</option>
+      {% endfor %}
+    </select>
+  </p>
+  <p>или имя: <input name="name" value="{{ a.get('name','') }}">
+     телефон: <input name="phone" value="{{ a.get('phone','') }}"></p>
+  <button>Записать</button>
+</form>
+{% endblock %}

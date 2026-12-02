@@ -163,6 +163,65 @@ def visit_contract(vid):
     return render_template("contract.html", v=v, items=items, clinic=CLINIC)
 
 
+@app.route("/schedule")
+def schedule():
+    day = request.args.get("day") or date.today().isoformat()
+    with db.get_conn() as conn:
+        docs = conn.execute(
+            "SELECT * FROM doctors WHERE active = 1 ORDER BY name"
+        ).fetchall()
+        rows = conn.execute(
+            "SELECT * FROM appointments WHERE day = ?", (day,)
+        ).fetchall()
+    taken = {(a["doctor_id"], a["time"]): a for a in rows}
+    return render_template(
+        "schedule.html", day=day, doctors=docs, slots=db.SLOTS, taken=taken
+    )
+
+
+@app.route("/appointments/new", methods=["GET", "POST"])
+def appointment_new():
+    a = request.values  # данные и из ссылки, и из формы
+    with db.get_conn() as conn:
+        docs = conn.execute(
+            "SELECT * FROM doctors WHERE active = 1 ORDER BY name"
+        ).fetchall()
+        pats = conn.execute(
+            "SELECT * FROM patients ORDER BY last_name, first_name"
+        ).fetchall()
+    suggestions = None
+    if request.method == "POST":
+        pid = a.get("patient_id") or None
+        name, phone = a.get("name", "").strip(), a.get("phone", "").strip()
+        if pid:  # выбран пациент из базы — берём его ФИО
+            p = next(p for p in pats if str(p["id"]) == pid)
+            name = f"{p['last_name']} {p['first_name']}"
+            phone = phone or p["phone"]
+        if db.book(int(a["doctor_id"]), a["day"], a["time"], name, phone, pid):
+            return redirect(url_for("schedule", day=a["day"]))
+        suggestions = db.suggest(
+            int(a["doctor_id"]), a["day"]
+        )  # занято — предлагаем другое
+    return render_template(
+        "appointment_form.html",
+        a=a,
+        doctors=docs,
+        patients=pats,
+        slots=db.SLOTS,
+        suggestions=suggestions,
+    )
+
+
+@app.route("/appointments/<int:aid>/delete", methods=["POST"])
+def appointment_delete(aid):
+    with db.get_conn() as conn:
+        row = conn.execute(
+            "SELECT day FROM appointments WHERE id = ?", (aid,)
+        ).fetchone()
+        conn.execute("DELETE FROM appointments WHERE id = ?", (aid,))
+    return redirect(url_for("schedule", day=row["day"]))
+
+
 if __name__ == "__main__":
     db.init_db()
     app.run(debug=True)

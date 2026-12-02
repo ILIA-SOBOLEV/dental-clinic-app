@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Журнал записи</h1>
+<form method="get">
+  <input type="date" name="day" value="{{ day }}" onchange="this.form.submit()">
+</form>
+
+{% if not doctors %}
+<p>Сначала добавьте врачей на странице «Врачи».</p>
+{% else %}
+<table>
+  <tr><th>Время</th>{% for d in doctors %}<th>{{ d.name }}</th>{% endfor %}</tr>
+  {% for t in slots %}
+  <tr>
+    <td><b>{{ t }}</b></td>
+    {% for d in doctors %}
+      {% set ap = taken.get((d.id, t)) %}
+      {% if ap %}
+      <td style="background:#fff3cd">
+        {{ ap.name }} {{ ap.phone or "" }}
+        <small>({{ ap.source }})</small>
+        <form method="post" action="/appointments/{{ ap.id }}/delete" style="display:inline"
+              onsubmit="return confirm('Отменить запись?')">
+          <button>✕</button>
+        </form>
+      </td>
+      {% else %}
+      <td><a href="/appointments/new?doctor_id={{ d.id }}&day={{ day }}&time={{ t }}">+ записать</a></td>
+      {% endif %}
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

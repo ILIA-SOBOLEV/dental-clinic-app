@@ -1,5 +1,18 @@
 import csv
 import sqlite3
+from datetime import date, timedelta
+
+SLOTS = [
+    "09:00",
+    "10:00",
+    "11:00",
+    "12:00",
+    "13:00",
+    "14:00",
+    "15:00",
+    "16:00",
+    "17:00",
+]
 
 DB_NAME = "dental.db"
 
@@ -84,6 +97,43 @@ def import_services(path="services.csv"):
             )
             count += 1
     return count
+
+
+def free_times(doctor_id, day):
+    """Свободные часы врача на день."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT time FROM appointments WHERE doctor_id = ? AND day = ?",
+            (doctor_id, day),
+        ).fetchall()
+    busy = {r["time"] for r in rows}
+    return [t for t in SLOTS if t not in busy]
+
+
+def suggest(doctor_id, day, days_ahead=7):
+    """Ближайшие дни со свободным временем, начиная с выбранного."""
+    start = max(date.fromisoformat(day), date.today())
+    result = []
+    for i in range(days_ahead):
+        d = (start + timedelta(days=i)).isoformat()
+        free = free_times(doctor_id, d)
+        if free:
+            result.append((d, free))
+    return result
+
+
+def book(doctor_id, day, time, name, phone, patient_id=None, source="admin"):
+    """Записывает пациента. Возвращает номер записи или None, если время уже занято."""
+    try:
+        with get_conn() as conn:
+            cur = conn.execute(
+                "INSERT INTO appointments (patient_id, name, phone, doctor_id, day, time, source) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (patient_id, name, phone, doctor_id, day, time, source),
+            )
+            return cur.lastrowid
+    except sqlite3.IntegrityError:  # сработало правило UNIQUE: это время уже занято
+        return None
 
 
 if __name__ == "__main__":
