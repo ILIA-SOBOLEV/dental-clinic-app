@@ -2,13 +2,13 @@
 {% block content %}
 <h1>Запись на приём</h1>
 
-{% if suggestions is not none %}
+{% if error %}
 <div style="background:#f8d7da; padding:12px; margin-bottom:16px">
-  <b>Это время уже занято.</b> Свободно:
+  <b>{{ error }}</b> Свободно:
   {% for d, times in suggestions %}
   <p>{{ d }}:
     {% for t in times %}
-    <a href="/appointments/new?doctor_id={{ a.doctor_id }}&day={{ d }}&time={{ t }}&patient_id={{ a.get('patient_id','') }}&name={{ a.get('name','') }}&phone={{ a.get('phone','') }}">{{ t }}</a>
+    <a href="/appointments/new?doctor_id={{ a.doctor_id }}&day={{ d }}&time={{ t }}&patient_id={{ a.get('patient_id','') }}&name={{ a.get('name','')|urlencode }}&phone={{ a.get('phone','')|urlencode }}">{{ t }}</a>
     {% endfor %}
   </p>
   {% else %}

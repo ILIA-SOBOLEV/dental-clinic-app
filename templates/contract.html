@@ -28,7 +28,7 @@
   <table style="margin-top: 40px; border: none;">
     <tr>
       <td style="border:none; width:50%">Исполнитель:<br><br>________________ / {{ clinic.director }}</td>
-      <td style="border:none">Пациент:<br><br>________________ / {{ v.last_name }} {{ v.first_name[0] }}.</td>
+      <td style="border:none">Пациент:<br><br>________________ / {{ v.last_name }} {{ v.first_name[:1] }}.</td>
     </tr>
   </table>
 </div>

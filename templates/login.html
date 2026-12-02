@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:320px; margin:60px auto; background:white; padding:24px">
+  <h2>Вход</h2>
+  {% if error %}<p style="color:#c00">{{ error }}</p>{% endif %}
+  <form method="post">
+    <p>Логин<br><input name="username" required autofocus style="width:100%"></p>
+    <p>Пароль<br><input name="password" type="password" required style="width:100%"></p>
+    <button>Войти</button>
+  </form>
+</div>
+{% endblock %}

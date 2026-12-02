@@ -1,9 +1,20 @@
-from datetime import date
+import os
+import secrets
+from datetime import date, datetime
+
+from flask import Flask, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash
 
 import db
-from flask import Flask, redirect, render_template, request, url_for
 
 app = Flask(__name__)
+
+# секретный ключ для сессий: создаётся один раз и хранится в файле
+if not os.path.exists("secret.key"):
+    with open("secret.key", "w") as f:
+        f.write(secrets.token_hex(32))
+with open("secret.key") as f:
+    app.secret_key = f.read()
 
 CLINIC = {
     "name": "ООО «Стоматология»",
@@ -13,6 +24,40 @@ CLINIC = {
     "director": "________________",
 }
 
+
+# ---------- Вход в программу ----------
+
+@app.before_request
+def require_login():
+    """Без входа пускаем только на страницу логина."""
+    if request.endpoint not in ("login", "static") and "user" not in session:
+        return redirect(url_for("login"))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        with db.get_conn() as conn:
+            u = conn.execute(
+                "SELECT * FROM users WHERE username = ?",
+                (request.form["username"].strip(),),
+            ).fetchone()
+        if u and check_password_hash(u["password_hash"], request.form["password"]):
+            session["user"] = u["username"]
+            session["role"] = u["role"]
+            return redirect(url_for("services"))
+        error = "Неверный логин или пароль"
+    return render_template("login.html", error=error)
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+# ---------- Прайс-лист ----------
 
 @app.route("/")
 def services():
@@ -24,6 +69,8 @@ def services():
         ).fetchall()
     return render_template("services.html", services=rows, q=q)
 
+
+# ---------- Пациенты ----------
 
 @app.route("/patients")
 def patients():
@@ -40,8 +87,14 @@ def patients():
 
 @app.route("/patients/new", methods=["GET", "POST"])
 def patient_new():
+    today = date.today().isoformat()
     if request.method == "POST":
         f = request.form
+        if f["birth_date"] and f["birth_date"] > today:
+            return render_template(
+                "patient_form.html", today=today,
+                error="Дата рождения не может быть в будущем.",
+            )
         with db.get_conn() as conn:
             cur = conn.execute(
                 "INSERT INTO patients (last_name, first_name, middle_name, birth_date, phone, address) "
@@ -56,7 +109,7 @@ def patient_new():
                 ),
             )
         return redirect(url_for("patient_card", pid=cur.lastrowid))
-    return render_template("patient_form.html")
+    return render_template("patient_form.html", today=today)
 
 
 @app.route("/patients/<int:pid>")
@@ -80,6 +133,8 @@ def patient_card(pid):
     )
 
 
+# ---------- Врачи ----------
+
 @app.route("/doctors", methods=["GET", "POST"])
 def doctors():
     with db.get_conn() as conn:
@@ -92,6 +147,8 @@ def doctors():
         ).fetchall()
     return render_template("doctors.html", doctors=rows)
 
+
+# ---------- Приём, чек, договор ----------
 
 @app.route("/patients/<int:pid>/visit", methods=["GET", "POST"])
 def visit_new(pid):
@@ -171,6 +228,8 @@ def visit_contract(vid):
     return render_template("contract.html", v=v, items=items, clinic=CLINIC)
 
 
+# ---------- Запись на приём ----------
+
 @app.route("/schedule")
 def schedule():
     day = request.args.get("day") or date.today().isoformat()
@@ -183,7 +242,13 @@ def schedule():
         ).fetchall()
     taken = {(a["doctor_id"], a["time"]): a for a in rows}
     return render_template(
-        "schedule.html", day=day, doctors=docs, slots=db.SLOTS, taken=taken
+        "schedule.html",
+        day=day,
+        doctors=docs,
+        slots=db.SLOTS,
+        taken=taken,
+        today=date.today().isoformat(),
+        now_time=datetime.now().strftime("%H:%M"),
     )
 
 
@@ -197,23 +262,23 @@ def appointment_new():
         pats = conn.execute(
             "SELECT * FROM patients ORDER BY last_name, first_name"
         ).fetchall()
-    suggestions = None
+    suggestions, error = None, None
     if request.method == "POST":
-        pid = a.get("patient_id") or None
-        name, phone = a.get("name", "").strip(), a.get("phone", "").strip()
-        if pid:  # выбран пациент из базы — берём его ФИО
-            p = next(p for p in pats if str(p["id"]) == pid)
-            name = f"{p['last_name']} {p['first_name']}"
-            phone = phone or p["phone"]
-
-        elif name:  # новый человек — заводим карточку автоматически
-            pid = db.find_or_create_patient(name, phone)
-
-        if db.book(int(a["doctor_id"]), a["day"], a["time"], name, phone, pid):
-            return redirect(url_for("schedule", day=a["day"]))
-        suggestions = db.suggest(
-            int(a["doctor_id"]), a["day"]
-        )  # занято — предлагаем другое
+        if datetime.fromisoformat(f'{a["day"]}T{a["time"]}') < datetime.now():
+            error = "Нельзя записать на прошедшее время."
+        else:
+            pid = a.get("patient_id") or None
+            name, phone = a.get("name", "").strip(), a.get("phone", "").strip()
+            if pid:  # выбран пациент из базы — берём его ФИО
+                p = next(p for p in pats if str(p["id"]) == pid)
+                name = f"{p['last_name']} {p['first_name']}"
+                phone = phone or p["phone"]
+            elif name:  # новый человек — заводим карточку автоматически
+                pid = db.find_or_create_patient(name, phone)
+            if db.book(int(a["doctor_id"]), a["day"], a["time"], name, phone, pid):
+                return redirect(url_for("schedule", day=a["day"]))
+            error = "Это время уже занято."
+        suggestions = db.suggest(int(a["doctor_id"]), a["day"])  # предлагаем свободное
     return render_template(
         "appointment_form.html",
         a=a,
@@ -221,6 +286,7 @@ def appointment_new():
         patients=pats,
         slots=db.SLOTS,
         suggestions=suggestions,
+        error=error,
     )
 
 

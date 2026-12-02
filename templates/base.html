@@ -5,23 +5,26 @@
   <title>Стоматология</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f8; }
-    nav { background: #1f6feb; padding: 12px 24px; }
+    nav { background: #1f6feb; padding: 12px 24px; min-height: 20px; }
     nav a { color: white; margin-right: 20px; text-decoration: none; font-weight: bold; }
     main { padding: 24px; }
     table { border-collapse: collapse; width: 100%; background: white; }
     th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
     th { background: #e9eef5; }
-    input, button { padding: 8px; font-size: 15px; }
+    input, button, select { padding: 8px; font-size: 15px; }
     @media print { nav, .no-print { display: none; } body { background: white; } }
   </style>
 </head>
 <body>
   <nav>
+    {% if session.user %}
     <a href="/">Прайс-лист</a>
     <a href="/patients">Пациенты</a>
     <a href="/doctors">Врачи</a>
     <a href="/schedule">Запись</a>
     <a href="/upcoming">Ближайшие записи</a>
+    <span style="float:right; color:white">{{ session.user }} · <a href="/logout">Выйти</a></span>
+    {% endif %}
   </nav>
   <main>
     {% block content %}{% endblock %}

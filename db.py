@@ -1,20 +1,10 @@
 import csv
 import sqlite3
-from datetime import date, timedelta
-
-SLOTS = [
-    "09:00",
-    "10:00",
-    "11:00",
-    "12:00",
-    "13:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00",
-]
+from datetime import date, datetime, timedelta
 
 DB_NAME = "dental.db"
+
+SLOTS = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS services (       -- прайс-лист
@@ -71,12 +61,19 @@ CREATE TABLE IF NOT EXISTS appointments (   -- запись на приём
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (doctor_id, day, time)           -- база сама не даст записать двоих на одно время
 );
+
+CREATE TABLE IF NOT EXISTS users (          -- кто может входить в программу
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,            -- не сам пароль, а его хеш
+    role TEXT NOT NULL DEFAULT 'staff'      -- admin / staff
+);
 """
 
 
 def get_conn():
     conn = sqlite3.connect(DB_NAME)
-    conn.row_factory = sqlite3.Row  # строки как словари: row["name"]
+    conn.row_factory = sqlite3.Row          # строки как словари: row["name"]
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
@@ -99,12 +96,13 @@ def import_services(path="services.csv"):
     return count
 
 
+# ---------- Запись на приём (этими же функциями потом будут пользоваться бот и сайт) ----------
+
 def free_times(doctor_id, day):
     """Свободные часы врача на день."""
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT time FROM appointments WHERE doctor_id = ? AND day = ?",
-            (doctor_id, day),
+            "SELECT time FROM appointments WHERE doctor_id = ? AND day = ?", (doctor_id, day)
         ).fetchall()
     busy = {r["time"] for r in rows}
     return [t for t in SLOTS if t not in busy]
@@ -117,6 +115,8 @@ def suggest(doctor_id, day, days_ahead=7):
     for i in range(days_ahead):
         d = (start + timedelta(days=i)).isoformat()
         free = free_times(doctor_id, d)
+        if d == date.today().isoformat():                 # сегодня — только оставшиеся часы
+            free = [t for t in free if t > datetime.now().strftime("%H:%M")]
         if free:
             result.append((d, free))
     return result
@@ -132,7 +132,7 @@ def book(doctor_id, day, time, name, phone, patient_id=None, source="admin"):
                 (patient_id, name, phone, doctor_id, day, time, source),
             )
             return cur.lastrowid
-    except sqlite3.IntegrityError:  # сработало правило UNIQUE: это время уже занято
+    except sqlite3.IntegrityError:      # сработало правило UNIQUE: это время уже занято
         return None
 
 
@@ -150,10 +150,7 @@ def find_or_create_patient(name, phone):
     with get_conn() as conn:
         if _digits(phone):
             for p in conn.execute("SELECT id, last_name, phone FROM patients"):
-                if (
-                    _digits(p["phone"]) == _digits(phone)
-                    and p["last_name"].lower() == last.lower()
-                ):
+                if _digits(p["phone"]) == _digits(phone) and p["last_name"].lower() == last.lower():
                     return p["id"]
         cur = conn.execute(
             "INSERT INTO patients (last_name, first_name, middle_name, phone) VALUES (?, ?, ?, ?)",
