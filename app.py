@@ -344,8 +344,8 @@ def upcoming():
         rows = conn.execute(
             "SELECT a.*, d.name AS doctor FROM appointments a "
             "LEFT JOIN doctors d ON d.id = a.doctor_id "
-            "WHERE a.day >= ? ORDER BY a.day, a.time",
-            (date.today().isoformat(),),
+            "WHERE a.day > ? OR (a.day = ? AND a.time >= ?) ORDER BY a.day, a.time",
+            (date.today().isoformat(), date.today().isoformat(), datetime.now().strftime("%H:%M")),
         ).fetchall()
     return render_template("upcoming.html", appointments=rows)
 

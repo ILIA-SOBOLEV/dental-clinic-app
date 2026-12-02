@@ -4,3 +4,4 @@ dental.db
 secret.key
 .env
 backups/
+demo.db

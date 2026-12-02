@@ -1,8 +1,10 @@
 import csv
+import os
 import sqlite3
 from datetime import date, datetime, timedelta
 
-DB_NAME = "dental.db"
+# база лежит рядом с программой; DENTAL_DB=demo.db запускает демо-режим с выдуманными данными
+DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.getenv("DENTAL_DB", "dental.db"))
 
 SLOTS = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"]
 
