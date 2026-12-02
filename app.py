@@ -5,6 +5,14 @@ from flask import Flask, redirect, render_template, request, url_for
 
 app = Flask(__name__)
 
+CLINIC = {
+    "name": "ООО «Стоматология»",
+    "address": "г. ________, ул. ________, д. __",
+    "inn": "__________",
+    "license": "№ ________ от __.__.____",
+    "director": "________________",
+}
+
 
 @app.route("/")
 def services():
@@ -137,6 +145,22 @@ def visit_view(vid):
             "SELECT * FROM visit_items WHERE visit_id = ?", (vid,)
         ).fetchall()
     return render_template("visit_receipt.html", v=v, items=items)
+
+
+@app.route("/visits/<int:vid>/contract")
+def visit_contract(vid):
+    with db.get_conn() as conn:
+        v = conn.execute(
+            "SELECT v.*, p.last_name, p.first_name, p.middle_name, p.birth_date, "
+            "p.phone, p.address, d.name AS doctor "
+            "FROM visits v JOIN patients p ON p.id = v.patient_id "
+            "LEFT JOIN doctors d ON d.id = v.doctor_id WHERE v.id = ?",
+            (vid,),
+        ).fetchone()
+        items = conn.execute(
+            "SELECT * FROM visit_items WHERE visit_id = ?", (vid,)
+        ).fetchall()
+    return render_template("contract.html", v=v, items=items, clinic=CLINIC)
 
 
 if __name__ == "__main__":

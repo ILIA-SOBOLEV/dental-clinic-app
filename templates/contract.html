@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width: 800px; margin: auto; background: white; padding: 30px; line-height: 1.5;">
+  <h2 style="text-align:center">ДОГОВОР № {{ v.id }}<br>на оказание платных стоматологических услуг</h2>
+  <p style="text-align:right">Дата: {{ v.visit_date }}</p>
+
+  <p>{{ clinic.name }} (лицензия {{ clinic.license }}, ИНН {{ clinic.inn }}), адрес: {{ clinic.address }},
+  именуемое в дальнейшем «Исполнитель», в лице директора {{ clinic.director }}, с одной стороны, и</p>
+
+  <p><b>{{ v.last_name }} {{ v.first_name }} {{ v.middle_name or "" }}</b>,
+  дата рождения: {{ v.birth_date or "________" }}, адрес: {{ v.address or "______________________" }},
+  телефон: {{ v.phone or "________" }}, именуемый(ая) в дальнейшем «Пациент», с другой стороны,
+  заключили настоящий договор о нижеследующем.</p>
+
+  <h3>1. Предмет договора</h3>
+  <p>Исполнитель оказывает Пациенту следующие услуги (лечащий врач: {{ v.doctor or "________" }}):</p>
+  <table>
+    <tr><th>№</th><th>Услуга</th><th>Цена</th><th>Кол-во</th><th>Сумма</th></tr>
+    {% for i in items %}
+    <tr><td>{{ loop.index }}</td><td>{{ i.name }}</td><td>{{ i.price|int }}</td><td>{{ i.qty }}</td><td>{{ (i.price * i.qty)|int }}</td></tr>
+    {% endfor %}
+  </table>
+  <p><b>Общая стоимость услуг: {{ v.total|int }} руб.</b></p>
+
+  <h3>2. Условия</h3>
+  <p>[Здесь будет текст условий из действующего договора вашей клиники.]</p>
+
+  <table style="margin-top: 40px; border: none;">
+    <tr>
+      <td style="border:none; width:50%">Исполнитель:<br><br>________________ / {{ clinic.director }}</td>
+      <td style="border:none">Пациент:<br><br>________________ / {{ v.last_name }} {{ v.first_name[0] }}.</td>
+    </tr>
+  </table>
+</div>
+<p class="no-print" style="text-align:center"><button onclick="window.print()">🖨 Печать договора</button></p>
+{% endblock %}
