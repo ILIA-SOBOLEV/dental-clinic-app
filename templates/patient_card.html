@@ -1,39 +1,45 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ p.last_name }} {{ p.first_name }} {{ p.middle_name or "" }}</h1>
-<p><b>Дата рождения:</b> {{ p.birth_date or "—" }}</p>
-<p><b>Телефон:</b> {{ p.phone or "—" }}</p>
-<p><b>Адрес:</b> {{ p.address or "—" }}</p>
+<p><b>Дата рождения:</b> {{ p.birth_date or "—" }} &nbsp;
+   <b>Телефон:</b> {{ p.phone or "—" }} &nbsp;
+   <b>Адрес:</b> {{ p.address or "—" }}</p>
 
-<p><a href="/patients/{{ p.id }}/visit"><button>+ Новый приём</button></a></p>
-<h2>Предстоящие записи</h2>
-<table>
-  <tr><th>Дата</th><th>Время</th><th>Врач</th><th>Откуда</th></tr>
-  {% for a in appointments %}
-  <tr>
-    <td><a href="/schedule?day={{ a.day }}">{{ a.day }}</a></td>
-    <td>{{ a.time }}</td>
-    <td>{{ a.doctor or "—" }}</td>
-    <td>{{ a.source }}</td>
-  </tr>
-  {% else %}
-  <tr><td colspan="4">Записей нет</td></tr>
-  {% endfor %}
-</table>
-<p><a href="/appointments/new?patient_id={{ p.id }}">+ Записать на приём</a></p>
-<h2>История приёмов</h2>
-<table>
-  <tr><th>Дата</th><th>Врач</th><th>Сумма</th><th></th></tr>
-  {% for v in visits %}
-  <tr>
-    <td>{{ v.visit_date }}</td>
-    <td>{{ v.doctor or "—" }}</td>
-    <td>{{ v.total|int }} ₽</td>
-    <td><a href="/visits/{{ v.id }}">Чек</a></td>
-  </tr>
-  {% else %}
-  <tr><td colspan="4">Приёмов пока нет</td></tr>
-  {% endfor %}
-</table>
+<div style="border:2px solid #f0ad4e; background:#fff8e6; padding:12px; margin:16px 0">
+  <h2 style="margin-top:0">📅 Предстоящие записи</h2>
+  <table>
+    <tr><th>Дата</th><th>Время</th><th>Врач</th><th>Откуда</th></tr>
+    {% for a in appointments %}
+    <tr>
+      <td><a href="/schedule?day={{ a.day }}">{{ a.day }}</a></td>
+      <td>{{ a.time }}</td>
+      <td>{{ a.doctor or "—" }}</td>
+      <td>{{ a.source }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">Записей нет</td></tr>
+    {% endfor %}
+  </table>
+  <p><a href="/appointments/new?patient_id={{ p.id }}">+ Записать на приём</a></p>
+</div>
+
+<div style="border:2px solid #ccc; background:white; padding:12px; margin:16px 0">
+  <h2 style="margin-top:0">🦷 История приёмов (оказанные услуги)</h2>
+  <table>
+    <tr><th>Дата</th><th>Врач</th><th>Сумма</th><th></th></tr>
+    {% for v in visits %}
+    <tr>
+      <td>{{ v.visit_date }}</td>
+      <td>{{ v.doctor or "—" }}</td>
+      <td>{{ v.total|int }} ₽</td>
+      <td><a href="/visits/{{ v.id }}">Чек</a> · <a href="/visits/{{ v.id }}/contract">Договор</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">Приёмов пока нет</td></tr>
+    {% endfor %}
+  </table>
+  <p><a href="/patients/{{ p.id }}/visit"><button>+ Новый приём</button></a></p>
+</div>
+
 <p><a href="/patients">← Ко всем пациентам</a></p>
 {% endblock %}

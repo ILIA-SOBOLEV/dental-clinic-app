@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Ближайшие записи</h1>
+
+{% for day, items in appointments|groupby("day") %}
+<h2>{{ day }}</h2>
+<table>
+  <tr><th style="width:80px">Время</th><th>Пациент</th><th>Телефон</th><th>Врач</th><th>Откуда</th></tr>
+  {% for a in items %}
+  <tr>
+    <td><b>{{ a.time }}</b></td>
+    <td>
+      {% if a.patient_id %}<a href="/patients/{{ a.patient_id }}">{{ a.name }}</a>{% else %}{{ a.name }}{% endif %}
+    </td>
+    <td>{{ a.phone or "" }}</td>
+    <td>{{ a.doctor or "—" }}</td>
+    <td>{{ a.source }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>Предстоящих записей нет.</p>
+{% endfor %}
+{% endblock %}

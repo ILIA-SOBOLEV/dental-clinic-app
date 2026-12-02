@@ -234,6 +234,18 @@ def appointment_delete(aid):
     return redirect(url_for("schedule", day=row["day"]))
 
 
+@app.route("/upcoming")
+def upcoming():
+    with db.get_conn() as conn:
+        rows = conn.execute(
+            "SELECT a.*, d.name AS doctor FROM appointments a "
+            "LEFT JOIN doctors d ON d.id = a.doctor_id "
+            "WHERE a.day >= ? ORDER BY a.day, a.time",
+            (date.today().isoformat(),),
+        ).fetchall()
+    return render_template("upcoming.html", appointments=rows)
+
+
 if __name__ == "__main__":
     db.init_db()
     app.run(debug=True)
