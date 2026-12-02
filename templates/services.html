@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Прайс-лист</h1>
+
+<form method="get">
+  <input name="q" value="{{ q }}" placeholder="Поиск услуги..." size="40">
+  <button>Найти</button>
+</form>
+<p>Найдено: {{ services|length }}</p>
+
+<table>
+  <tr><th>Группа</th><th>Услуга</th><th>Цена, ₽</th></tr>
+  {% for s in services %}
+  <tr>
+    <td>{{ s.grp }}</td>
+    <td>{{ s.name }}</td>
+    <td>{{ s.price|int }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
