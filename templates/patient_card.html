@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ p.last_name }} {{ p.first_name }} {{ p.middle_name or "" }}</h1>
+<p><b>Дата рождения:</b> {{ p.birth_date or "—" }}</p>
+<p><b>Телефон:</b> {{ p.phone or "—" }}</p>
+<p><b>Адрес:</b> {{ p.address or "—" }}</p>
+<p><a href="/patients">← Ко всем пациентам</a></p>
+{% endblock %}

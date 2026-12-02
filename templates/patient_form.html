@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Новый пациент</h1>
+<form method="post">
+  <p>Фамилия*<br><input name="last_name" required size="40"></p>
+  <p>Имя*<br><input name="first_name" required size="40"></p>
+  <p>Отчество<br><input name="middle_name" size="40"></p>
+  <p>Дата рождения<br><input name="birth_date" type="date"></p>
+  <p>Телефон<br><input name="phone" size="40"></p>
+  <p>Адрес (для договора)<br><input name="address" size="60"></p>
+  <button>Сохранить</button>
+</form>
+{% endblock %}

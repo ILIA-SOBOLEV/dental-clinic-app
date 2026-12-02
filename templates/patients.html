@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Пациенты</h1>
+<form method="get">
+  <input name="q" value="{{ q }}" placeholder="Фамилия, имя или телефон" size="40">
+  <button>Найти</button>
+  <a href="/patients/new"><button type="button">+ Новый пациент</button></a>
+</form>
+<p>Найдено: {{ patients|length }}</p>
+<table>
+  <tr><th>ФИО</th><th>Дата рождения</th><th>Телефон</th></tr>
+  {% for p in patients %}
+  <tr>
+    <td><a href="/patients/{{ p.id }}">{{ p.last_name }} {{ p.first_name }} {{ p.middle_name or "" }}</a></td>
+    <td>{{ p.birth_date or "" }}</td>
+    <td>{{ p.phone or "" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
