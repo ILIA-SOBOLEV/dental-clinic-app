@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{% if s %}Изменить услугу{% else %}Новая услуга{% endif %}</h1>
+<form method="post">
+  <p>Название*<br><input name="name" required size="70" value="{{ s.name if s else '' }}"></p>
+  <p>Цена, ₽*<br><input name="price" type="number" min="0" step="1" required value="{{ s.price|int if s else '' }}"></p>
+  <p>Группа<br>
+    <input name="grp" list="groups" size="50" value="{{ s.grp if s else '' }}">
+    <datalist id="groups">{% for g in groups %}<option value="{{ g }}">{% endfor %}</datalist>
+    <br><small>Выберите из списка или впишите новую</small>
+  </p>
+  <p><label><input type="checkbox" name="active" {% if not s or s.active %}checked{% endif %}>
+     Показывать в прайсе и при приёме</label><br>
+     <small>Снимите галочку, чтобы скрыть услугу. Старые чеки с ней не пострадают.</small></p>
+  <button>Сохранить</button>
+  <a href="/">Отмена</a>
+</form>
+{% endblock %}

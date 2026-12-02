@@ -3,7 +3,8 @@
 <h1>{{ p.last_name }} {{ p.first_name }} {{ p.middle_name or "" }}</h1>
 <p><b>Дата рождения:</b> {{ p.birth_date or "—" }} &nbsp;
    <b>Телефон:</b> {{ p.phone or "—" }} &nbsp;
-   <b>Адрес:</b> {{ p.address or "—" }}</p>
+   <b>Адрес:</b> {{ p.address or "—" }} &nbsp;
+   <a href="/patients/{{ p.id }}/edit">✏️ Изменить данные</a></p>
 
 <div style="border:2px solid #f0ad4e; background:#fff8e6; padding:12px; margin:16px 0">
   <h2 style="margin-top:0">📅 Предстоящие записи</h2>

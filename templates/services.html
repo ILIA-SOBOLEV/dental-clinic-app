@@ -1,20 +1,29 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Прайс-лист</h1>
+<h1>{% if hidden %}Скрытые услуги{% else %}Прайс-лист{% endif %}</h1>
 
+{% if not hidden %}
 <form method="get">
   <input name="q" value="{{ q }}" placeholder="Поиск услуги..." size="40">
   <button>Найти</button>
+  {% if session.role == "admin" %}
+  <a href="/services/new"><button type="button">+ Новая услуга</button></a>
+  <a href="/services/hidden">Скрытые услуги</a>
+  {% endif %}
 </form>
+{% else %}
+<p><a href="/">← К прайс-листу</a></p>
+{% endif %}
 <p>Найдено: {{ services|length }}</p>
 
 <table>
-  <tr><th>Группа</th><th>Услуга</th><th>Цена, ₽</th></tr>
+  <tr><th>Группа</th><th>Услуга</th><th>Цена, ₽</th>{% if session.role == "admin" %}<th></th>{% endif %}</tr>
   {% for s in services %}
   <tr>
     <td>{{ s.grp }}</td>
     <td>{{ s.name }}</td>
     <td>{{ s.price|int }}</td>
+    {% if session.role == "admin" %}<td><a href="/services/{{ s.id }}/edit">✏️ изменить</a></td>{% endif %}
   </tr>
   {% endfor %}
 </table>

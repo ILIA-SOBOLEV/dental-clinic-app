@@ -23,7 +23,10 @@
     <a href="/doctors">Врачи</a>
     <a href="/schedule">Запись</a>
     <a href="/upcoming">Ближайшие записи</a>
-    <span style="float:right; color:white">{{ session.user }} · <a href="/logout">Выйти</a></span>
+    <span style="float:right; color:white">
+      {% if session.role == "admin" %}<a href="/backup">💾 Резервная копия</a>{% endif %}
+      {{ session.user }} · <a href="/logout">Выйти</a>
+    </span>
     {% endif %}
   </nav>
   <main>

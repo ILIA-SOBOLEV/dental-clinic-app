@@ -1,8 +1,10 @@
 import os
 import secrets
+import sqlite3
 from datetime import date, datetime
+from functools import wraps
 
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, abort, redirect, render_template, request, send_file, session, url_for
 from werkzeug.security import check_password_hash
 
 import db
@@ -26,6 +28,16 @@ CLINIC = {
 
 
 # ---------- Вход в программу ----------
+
+def admin_required(view):
+    """Пускает только администратора."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if session.get("role") != "admin":
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapper
+
 
 @app.before_request
 def require_login():
@@ -70,6 +82,34 @@ def services():
     return render_template("services.html", services=rows, q=q)
 
 
+@app.route("/services/new", methods=["GET", "POST"])
+@app.route("/services/<int:sid>/edit", methods=["GET", "POST"])
+@admin_required
+def service_edit(sid=None):
+    with db.get_conn() as conn:
+        if request.method == "POST":
+            f = request.form
+            data = (f["name"].strip(), float(f["price"] or 0), f["grp"].strip() or "Без группы",
+                    1 if f.get("active") else 0)
+            if sid:
+                conn.execute("UPDATE services SET name = ?, price = ?, grp = ?, active = ? WHERE id = ?",
+                             (*data, sid))
+            else:
+                conn.execute("INSERT INTO services (name, price, grp, active) VALUES (?, ?, ?, ?)", data)
+            return redirect(url_for("services", q=f["name"].strip()))
+        s = conn.execute("SELECT * FROM services WHERE id = ?", (sid,)).fetchone() if sid else None
+        groups = [r["grp"] for r in conn.execute("SELECT DISTINCT grp FROM services ORDER BY grp")]
+    return render_template("service_form.html", s=s, groups=groups)
+
+
+@app.route("/services/hidden")
+@admin_required
+def services_hidden():
+    with db.get_conn() as conn:
+        rows = conn.execute("SELECT * FROM services WHERE active = 0 ORDER BY grp, name").fetchall()
+    return render_template("services.html", services=rows, q="", hidden=True)
+
+
 # ---------- Пациенты ----------
 
 @app.route("/patients")
@@ -86,30 +126,28 @@ def patients():
 
 
 @app.route("/patients/new", methods=["GET", "POST"])
-def patient_new():
+@app.route("/patients/<int:pid>/edit", methods=["GET", "POST"])
+def patient_edit(pid=None):
     today = date.today().isoformat()
-    if request.method == "POST":
-        f = request.form
-        if f["birth_date"] and f["birth_date"] > today:
-            return render_template(
-                "patient_form.html", today=today,
-                error="Дата рождения не может быть в будущем.",
-            )
-        with db.get_conn() as conn:
-            cur = conn.execute(
-                "INSERT INTO patients (last_name, first_name, middle_name, birth_date, phone, address) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    f["last_name"].strip(),
-                    f["first_name"].strip(),
-                    f["middle_name"].strip(),
-                    f["birth_date"],
-                    f["phone"].strip(),
-                    f["address"].strip(),
-                ),
-            )
-        return redirect(url_for("patient_card", pid=cur.lastrowid))
-    return render_template("patient_form.html", today=today)
+    with db.get_conn() as conn:
+        p = conn.execute("SELECT * FROM patients WHERE id = ?", (pid,)).fetchone() if pid else None
+        if request.method == "POST":
+            f = request.form
+            if f["birth_date"] and f["birth_date"] > today:
+                return render_template("patient_form.html", p=f, today=today,
+                                       error="Дата рождения не может быть в будущем.")
+            data = (f["last_name"].strip(), f["first_name"].strip(), f["middle_name"].strip(),
+                    f["birth_date"], f["phone"].strip(), f["address"].strip())
+            if pid:
+                conn.execute(
+                    "UPDATE patients SET last_name = ?, first_name = ?, middle_name = ?, "
+                    "birth_date = ?, phone = ?, address = ? WHERE id = ?", (*data, pid))
+            else:
+                pid = conn.execute(
+                    "INSERT INTO patients (last_name, first_name, middle_name, birth_date, phone, address) "
+                    "VALUES (?, ?, ?, ?, ?, ?)", data).lastrowid
+            return redirect(url_for("patient_card", pid=pid))
+    return render_template("patient_form.html", p=p, today=today)
 
 
 @app.route("/patients/<int:pid>")
@@ -310,6 +348,22 @@ def upcoming():
             (date.today().isoformat(),),
         ).fetchall()
     return render_template("upcoming.html", appointments=rows)
+
+
+# ---------- Резервная копия ----------
+
+@app.route("/backup")
+@admin_required
+def backup():
+    """Делает копию базы в папку backups и отдаёт её на скачивание."""
+    os.makedirs("backups", exist_ok=True)
+    path = os.path.join("backups", f"dental_{datetime.now():%Y-%m-%d_%H-%M}.db")
+    src, dst = sqlite3.connect(db.DB_NAME), sqlite3.connect(path)
+    with dst:
+        src.backup(dst)          # правильное копирование, даже если база сейчас открыта
+    src.close()
+    dst.close()
+    return send_file(os.path.abspath(path), as_attachment=True)
 
 
 if __name__ == "__main__":
