@@ -1,10 +1,11 @@
 """Telegram-бот онлайн-записи. Пишет в ту же базу dental.db, что и программа клиники."""
 import asyncio
 import os
-from datetime import date
+from datetime import date, datetime
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.filters import CommandStart
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -139,7 +140,7 @@ async def get_phone(message: Message, state: FSMContext):
 
     patient_id = db.find_or_create_patient(data["name"], phone)
     ok = db.book(data["doc_id"], data["day"], data["time"], data["name"], phone,
-                 patient_id, source="telegram")
+                 patient_id, source="telegram", tg_id=message.from_user.id)
     if not ok:  # пока клиент вводил данные, это время успел занять другой
         await message.answer("Извините, это время только что заняли 😔", reply_markup=ReplyKeyboardRemove())
         await show_days(message, data["doc_id"], "Выберите другую дату:")
@@ -152,13 +153,92 @@ async def get_phone(message: Message, state: FSMContext):
         f"Пациент: {data['name']}\n"
         f"Телефон: {phone}"
     )
-    await message.answer("✅ Вы записаны!\n\n" + text + "\n\nЖдём вас!", reply_markup=ReplyKeyboardRemove())
+    await message.answer("✅ Вы записаны!\n\n" + text + "\n\nЖдём вас! Накануне пришлём напоминание.\n"
+                         "Ваши записи: /my", reply_markup=ReplyKeyboardRemove())
     await bot.send_message(ADMIN_ID, "🔔 Новая запись из Telegram\n\n" + text)
+
+
+# ---------- Мои записи, подтверждение и отмена ----------
+
+def appointment_text(a):
+    return f"{nice_day(a['day'])} в {a['time']}, врач {a['doctor'] or '—'}"
+
+
+@dp.message(Command("my"))
+async def my_appointments(message: Message):
+    rows = db.tg_appointments(message.from_user.id)
+    if not rows:
+        await message.answer("У вас нет предстоящих записей. Записаться: /start")
+        return
+    for a in rows:
+        mark = " ✅" if a["confirmed"] else ""
+        await message.answer(appointment_text(a) + mark,
+                             reply_markup=kb([("❌ Отменить запись", f"cancel:{a['id']}")]))
+
+
+@dp.callback_query(F.data.startswith("confirm:"))
+async def confirm(callback: CallbackQuery):
+    aid = int(callback.data.split(":")[1])
+    a = db.tg_get(aid, callback.from_user.id)
+    if not a:
+        await callback.answer("Запись не найдена", show_alert=True)
+        return
+    db.tg_confirm(aid, callback.from_user.id)
+    await callback.message.edit_text(f"✅ Спасибо! Ждём вас: {appointment_text(a)}")
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("cancel:"))
+async def cancel(callback: CallbackQuery):
+    aid = int(callback.data.split(":")[1])
+    a = db.tg_get(aid, callback.from_user.id)
+    if not a:
+        await callback.answer("Запись уже отменена", show_alert=True)
+        return
+    db.tg_cancel(aid, callback.from_user.id)
+    await callback.message.edit_text(f"Запись отменена: {appointment_text(a)}\nЗаписаться снова: /start")
+    await bot.send_message(ADMIN_ID, f"❌ Пациент отменил запись\n\n{a['name']}, {a['phone']}\n{appointment_text(a)}")
+    await callback.answer()
+
+
+# ---------- Напоминания накануне ----------
+
+REMIND_FROM, REMIND_TO = 10, 20   # отправляем днём, не ночью
+
+
+async def send_reminders():
+    """Один проход: отправить напоминания о завтрашних записях."""
+    if not REMIND_FROM <= datetime.now().hour < REMIND_TO:
+        return 0
+    sent = 0
+    for a in db.due_reminders():
+        try:
+            await bot.send_message(
+                a["tg_id"],
+                f"🔔 Напоминаем: завтра у вас приём в стоматологии\n{appointment_text(a)}",
+                reply_markup=kb([("✅ Подтверждаю", f"confirm:{a['id']}"),
+                                 ("❌ Отменить", f"cancel:{a['id']}")]),
+            )
+            sent += 1
+        except TelegramAPIError as e:      # например, пациент заблокировал бота
+            print("Не удалось отправить напоминание:", e)
+        db.mark_reminded(a["id"])          # отмечаем в любом случае, чтобы не слать повторно
+    return sent
+
+
+async def reminder_loop():
+    while True:
+        try:
+            await send_reminders()
+        except Exception as e:             # ошибка в напоминаниях не должна ронять бота
+            print("Ошибка напоминаний:", e)
+        await asyncio.sleep(600)           # проверяем каждые 10 минут
 
 
 async def main():
     db.init_db()
-    print("Бот записи запущен")
+    asyncio.create_task(reminder_loop())
+    print("Бот записи запущен (напоминания включены)")
     await dp.start_polling(bot)
 
 

@@ -81,6 +81,14 @@ def get_conn():
 def init_db():
     with get_conn() as conn:
         conn.executescript(SCHEMA)
+        # новые колонки добавляем к уже существующей базе, данные не трогаем
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(appointments)")]
+        if "tg_id" not in cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN tg_id INTEGER")          # чат пациента в Telegram
+        if "reminded" not in cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0")
+        if "confirmed" not in cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0")
 
 
 def import_services(path="services.csv"):
@@ -122,18 +130,69 @@ def suggest(doctor_id, day, days_ahead=7):
     return result
 
 
-def book(doctor_id, day, time, name, phone, patient_id=None, source="admin"):
+def book(doctor_id, day, time, name, phone, patient_id=None, source="admin", tg_id=None):
     """Записывает пациента. Возвращает номер записи или None, если время уже занято."""
     try:
         with get_conn() as conn:
             cur = conn.execute(
-                "INSERT INTO appointments (patient_id, name, phone, doctor_id, day, time, source) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (patient_id, name, phone, doctor_id, day, time, source),
+                "INSERT INTO appointments (patient_id, name, phone, doctor_id, day, time, source, tg_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (patient_id, name, phone, doctor_id, day, time, source, tg_id),
             )
             return cur.lastrowid
     except sqlite3.IntegrityError:      # сработало правило UNIQUE: это время уже занято
         return None
+
+
+# ---------- Напоминания и записи из Telegram ----------
+
+def due_reminders():
+    """Записи на завтра из Telegram, по которым ещё не отправлено напоминание."""
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT a.*, d.name AS doctor FROM appointments a "
+            "LEFT JOIN doctors d ON d.id = a.doctor_id "
+            "WHERE a.tg_id IS NOT NULL AND a.reminded = 0 AND a.day = ?",
+            (tomorrow,),
+        ).fetchall()
+
+
+def mark_reminded(appointment_id):
+    with get_conn() as conn:
+        conn.execute("UPDATE appointments SET reminded = 1 WHERE id = ?", (appointment_id,))
+
+
+def tg_appointments(tg_id):
+    """Предстоящие записи пациента по его Telegram."""
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT a.*, d.name AS doctor FROM appointments a "
+            "LEFT JOIN doctors d ON d.id = a.doctor_id "
+            "WHERE a.tg_id = ? AND a.day >= ? ORDER BY a.day, a.time",
+            (tg_id, date.today().isoformat()),
+        ).fetchall()
+
+
+def tg_get(appointment_id, tg_id):
+    """Запись, только если она принадлежит этому пациенту (чужую отменить нельзя)."""
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT a.*, d.name AS doctor FROM appointments a "
+            "LEFT JOIN doctors d ON d.id = a.doctor_id WHERE a.id = ? AND a.tg_id = ?",
+            (appointment_id, tg_id),
+        ).fetchone()
+
+
+def tg_confirm(appointment_id, tg_id):
+    with get_conn() as conn:
+        conn.execute("UPDATE appointments SET confirmed = 1 WHERE id = ? AND tg_id = ?",
+                     (appointment_id, tg_id))
+
+
+def tg_cancel(appointment_id, tg_id):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM appointments WHERE id = ? AND tg_id = ?", (appointment_id, tg_id))
 
 
 def _digits(phone):

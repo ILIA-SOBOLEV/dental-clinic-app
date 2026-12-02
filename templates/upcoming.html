@@ -14,7 +14,7 @@
     </td>
     <td>{{ a.phone or "" }}</td>
     <td>{{ a.doctor or "—" }}</td>
-    <td>{{ a.source }}</td>
+    <td>{{ a.source }}{% if a.confirmed %} ✅ подтвердил{% endif %}</td>
   </tr>
   {% endfor %}
 </table>

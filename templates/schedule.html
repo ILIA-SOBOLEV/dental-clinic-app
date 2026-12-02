@@ -19,7 +19,7 @@
       <td style="background:#fff3cd">
         {% if ap.patient_id %}<a href="/patients/{{ ap.patient_id }}">{{ ap.name }}</a>{% else %}{{ ap.name }}{% endif %}
         {{ ap.phone or "" }}
-        <small>({{ ap.source }})</small>
+        <small>({{ ap.source }})</small>{% if ap.confirmed %} <span title="Пациент подтвердил">✅</span>{% endif %}
         <form method="post" action="/appointments/{{ ap.id }}/delete" style="display:inline"
               onsubmit="return confirm('Отменить запись?')">
           <button>✕</button>
